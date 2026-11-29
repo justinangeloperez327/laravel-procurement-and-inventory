@@ -27,6 +27,7 @@ class PurchaseOrder extends Model
         'total_amount',
         'status',
         'acknowledged_at',
+        'issued_by',
     ];
 
     protected function casts(): array
@@ -63,5 +64,10 @@ class PurchaseOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseOrderItem::class, 'purchase_order_id');
+    }
+
+    public function issuedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'issued_by');
     }
 }

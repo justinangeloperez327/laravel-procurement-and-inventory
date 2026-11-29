@@ -7,6 +7,7 @@ use App\Models\Agency;
 use App\Models\Contract;
 use App\Models\ContractAward;
 use App\Models\Supplier;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Contract> */
@@ -28,6 +29,7 @@ class ContractFactory extends Factory
             'end_on' => null,
             'notice_to_proceed_at' => null,
             'status' => ContractStatus::Draft,
+            'drafted_by' => User::factory(),
         ];
     }
 }

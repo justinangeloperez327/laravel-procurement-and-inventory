@@ -2,8 +2,10 @@
 
 namespace App\Enums;
 
+use App\Domain\Shared\HasTransitions;
+
 /** Purchase order lifecycle. */
-enum PurchaseOrderStatus: string
+enum PurchaseOrderStatus: string implements HasTransitions
 {
     case Draft = 'draft';
     case Issued = 'issued';
@@ -24,5 +26,22 @@ enum PurchaseOrderStatus: string
             self::Closed => 'Closed',
             self::Cancelled => 'Cancelled',
         };
+    }
+
+    public function allowedTransitions(): array
+    {
+        return match ($this) {
+            self::Draft => [self::Issued, self::Cancelled],
+            self::Issued => [self::Acknowledged, self::Cancelled],
+            self::Acknowledged => [self::PartiallyDelivered, self::Delivered, self::Cancelled],
+            self::PartiallyDelivered => [self::Delivered],
+            self::Delivered => [self::Closed],
+            self::Closed, self::Cancelled => [],
+        };
+    }
+
+    public function requiresReason(): bool
+    {
+        return in_array($this, [self::Cancelled], true);
     }
 }

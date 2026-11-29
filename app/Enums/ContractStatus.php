@@ -2,8 +2,10 @@
 
 namespace App\Enums;
 
+use App\Domain\Shared\HasTransitions;
+
 /** Contract lifecycle. */
-enum ContractStatus: string
+enum ContractStatus: string implements HasTransitions
 {
     case Draft = 'draft';
     case Signed = 'signed';
@@ -22,5 +24,20 @@ enum ContractStatus: string
             self::Terminated => 'Terminated',
             self::Cancelled => 'Cancelled',
         };
+    }
+
+    public function allowedTransitions(): array
+    {
+        return match ($this) {
+            self::Draft => [self::Signed, self::Cancelled],
+            self::Signed => [self::Ongoing, self::Terminated, self::Cancelled],
+            self::Ongoing => [self::Completed, self::Terminated],
+            self::Completed, self::Terminated, self::Cancelled => [],
+        };
+    }
+
+    public function requiresReason(): bool
+    {
+        return in_array($this, [self::Terminated, self::Cancelled], true);
     }
 }

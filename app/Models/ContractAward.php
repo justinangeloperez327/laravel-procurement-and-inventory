@@ -6,6 +6,7 @@ use App\Domain\Audit\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Award decision; approval is HoPE authority (award.approve). */
 class ContractAward extends Model
@@ -26,12 +27,16 @@ class ContractAward extends Model
         'approved_at',
         'noa_reference',
         'notice_of_award_at',
+        'noa_accepted_at',
+        'prepared_by',
+        'decision_remarks',
         'status',
     ];
 
     protected function casts(): array
     {
         return [
+            'noa_accepted_at' => 'datetime',
             'awarded_amount' => 'decimal:2',
             'approved_at' => 'datetime',
             'notice_of_award_at' => 'datetime',
@@ -71,5 +76,15 @@ class ContractAward extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function preparedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'prepared_by');
+    }
+
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class, 'contract_award_id');
     }
 }

@@ -14,8 +14,8 @@ Revised after phases 0–1 and the schema build. The tables, models and factorie
 | 5 | Supplier registry and compliance | Done — see [24-PHASE-5-STATUS.md](24-PHASE-5-STATUS.md) | 2 | M |
 | 6 | Procurement projects and mode screening | Done — see [26-PHASE-6-STATUS.md](26-PHASE-6-STATUS.md) | 4, 5 | L |
 | 7 | Solicitation, bidding and evaluation | Done — see [27-PHASE-7-STATUS.md](27-PHASE-7-STATUS.md) | 6 | L |
-| 8 | Award, contracts and purchase orders | Next | 7 | L |
-| 9 | Delivery, receiving and inspection | Schema ready | 8 | M |
+| 8 | Award, contracts and purchase orders | Done — see [28-PHASE-8-STATUS.md](28-PHASE-8-STATUS.md) | 7 | L |
+| 9 | Delivery, receiving and inspection | Next | 8 | M |
 | 10 | Inventory | Schema ready | 9 | L |
 | 11 | Property | Schema ready | 9, 10 | M |
 | 12 | Finance | Schema ready | 8, 9 | M |
@@ -99,7 +99,7 @@ Builds the services every later phase uses.
 
 **Tests:** late bid, early read of a confidential bid, improper change to criteria, conflicted evaluator.
 
-### 8 — Award, contracts and purchase orders (L-09, L-13)
+### 8 — Award, contracts and purchase orders (L-09, L-13) ✅
 - HoPE award approval (`award.approve`, never given by `is_admin`), blocked while an award-blocking protest is pending.
 - Notice of award, contract signing, required performance and warranty securities, notice to proceed, and amendments with approval.
 - Purchase orders; the budget reservation is converted to an obligation.

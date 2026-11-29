@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Models\ContractAward;
 use App\Models\ProcurementProject;
 use App\Models\Supplier;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<ContractAward> */
@@ -27,6 +28,7 @@ class ContractAwardFactory extends Factory
             'noa_reference' => null,
             'notice_of_award_at' => null,
             'status' => 'pending_approval',
+            'prepared_by' => User::factory(),
         ];
     }
 }

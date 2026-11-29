@@ -26,7 +26,10 @@ return new class extends Migration
             $table->timestampTz('approved_at')->nullable();
             $table->string('noa_reference', 64)->nullable();
             $table->timestampTz('notice_of_award_at')->nullable();
+            $table->timestampTz('noa_accepted_at')->nullable();
             $table->string('status', 32)->default('pending_approval');
+            $table->foreignId('prepared_by')->constrained('users')->restrictOnDelete();
+            $table->text('decision_remarks')->nullable();
             $table->timestamps();
         });
 
@@ -43,6 +46,8 @@ return new class extends Migration
             $table->date('end_on')->nullable();
             $table->timestampTz('notice_to_proceed_at')->nullable();
             $table->string('status', 40)->default('draft');
+            $table->foreignId('drafted_by')->constrained('users')->restrictOnDelete();
+            $table->foreignId('signed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamps();
             $table->unique(['agency_id', 'reference_no']);
         });
@@ -56,7 +61,7 @@ return new class extends Migration
             $table->foreignId('unit_of_measure_id')->constrained('units_of_measure')->restrictOnDelete();
             $table->decimal('quantity', 18, 4);
             $table->decimal('unit_price', 18, 4);
-            $table->decimal('total', 18, 2);
+            $table->decimal('total', 18, 2)->storedAs('round(quantity * unit_price, 2)');
             $table->date('delivery_due_on')->nullable();
             $table->timestamps();
         });
@@ -72,6 +77,10 @@ return new class extends Migration
             $table->foreignId('approved_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestampTz('approved_at')->nullable();
             $table->string('legal_basis', 255)->nullable();
+            // proposed -> approved (HoPE) -> applied (after any additional obligation) | rejected
+            $table->string('status', 16)->default('proposed');
+            $table->foreignId('proposed_by')->constrained('users')->restrictOnDelete();
+            $table->timestampTz('applied_at')->nullable();
             $table->timestamps();
             $table->unique(['contract_id', 'amendment_no']);
         });
@@ -88,6 +97,9 @@ return new class extends Migration
             $table->date('valid_until');
             $table->string('status', 16)->default('submitted');
             $table->foreignId('document_id')->nullable()->constrained('documents')->restrictOnDelete();
+            $table->foreignId('recorded_by')->constrained('users')->restrictOnDelete();
+            $table->foreignId('accepted_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->timestampTz('accepted_at')->nullable();
             $table->timestamps();
             $table->index(['valid_until']);
         });
@@ -119,6 +131,7 @@ return new class extends Migration
             $table->decimal('total_amount', 18, 2);
             $table->string('status', 40)->default('draft');
             $table->timestampTz('acknowledged_at')->nullable();
+            $table->foreignId('issued_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamps();
             $table->unique(['agency_id', 'reference_no']);
         });
@@ -132,7 +145,7 @@ return new class extends Migration
             $table->foreignId('unit_of_measure_id')->constrained('units_of_measure')->restrictOnDelete();
             $table->decimal('quantity', 18, 4);
             $table->decimal('unit_price', 18, 4);
-            $table->decimal('total', 18, 2);
+            $table->decimal('total', 18, 2)->storedAs('round(quantity * unit_price, 2)');
             $table->timestamps();
         });
 

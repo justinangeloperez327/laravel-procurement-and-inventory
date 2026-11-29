@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Domain\Audit\Auditable;
+use App\Domain\Shared\BelongsToEditableParent;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ContractItem extends Model
 {
-    use Auditable, HasFactory;
+    use Auditable, BelongsToEditableParent, HasFactory;
 
     protected $table = 'contract_items';
 
@@ -21,7 +22,6 @@ class ContractItem extends Model
         'unit_of_measure_id',
         'quantity',
         'unit_price',
-        'total',
         'delivery_due_on',
     ];
 
@@ -53,5 +53,10 @@ class ContractItem extends Model
     public function unitOfMeasure(): BelongsTo
     {
         return $this->belongsTo(UnitOfMeasure::class, 'unit_of_measure_id');
+    }
+
+    protected function editableParent(): ?object
+    {
+        return $this->contract;
     }
 }

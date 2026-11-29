@@ -3,11 +3,16 @@
 use App\Domain\Approvals\DefaultWorkflows;
 use App\Domain\Bac\BacComposition;
 use App\Domain\Bac\BacMeetings;
+use App\Domain\Bidding\CompetitiveBidding;
 use App\Domain\Bidding\Evaluation;
 use App\Domain\Bidding\EvaluationCriteria;
+use App\Domain\Bidding\PostQualifications;
+use App\Domain\Bidding\Recommendation;
 use App\Domain\Budget\ApproveBudgetAllocation;
 use App\Domain\Budget\CreateBudgetAllocation;
 use App\Domain\Compliance\ConflictDeclarations;
+use App\Domain\Contracts\Awards;
+use App\Domain\Contracts\Contracts;
 use App\Domain\Identity\GrantRole;
 use App\Domain\Identity\SyncRoleCatalog;
 use App\Domain\Planning\ConsolidatePpmps;
@@ -30,6 +35,7 @@ use App\Enums\ProcurementMode;
 use App\Models\AccountCode;
 use App\Models\Agency;
 use App\Models\Bid;
+use App\Models\Contract;
 use App\Models\Department;
 use App\Models\FiscalYear;
 use App\Models\FundSource;
@@ -363,4 +369,62 @@ function evaluateOffer(object $c, Bid|Quotation $offer, string $result = 'pass')
             $evaluation->evaluate($evaluator, $offer, $criterion, $result);
         }
     }
+}
+
+/**
+ * biddingContext() with a competitive bidding taken to "recommended" (Alpha Trading, ₱24,000 against a
+ * ₱25,000 ABC), plus approved PERFORMANCE-SECURITY (cash 5%, surety bond 30%) and CONTRACT-VARIATION
+ * (10% cumulative) rules. The values are test fixtures, not authoritative amounts.
+ */
+function contractContext(): object
+{
+    $c = biddingContext();
+    $c->project = projectInSolicitation($c, ProcurementMode::CompetitiveBidding);
+    $bids = app(CompetitiveBidding::class);
+    $bidding = $bids->open($c->officer, $c->project, now()->addDays(7)->setTime(9, 0)->toDateTimeString(), now()->addDays(7)->setTime(10, 0)->toDateTimeString());
+    $bid = $bids->receive($c->secretariat, $bidding, $c->suppliers[0]);
+    test()->travelTo(now()->addDays(7)->setTime(10, 5));
+    $meeting = quorateMeeting($c, $c->project);
+    $bids->openBids($c->chair, $bidding, $meeting, [$bid->id => '24000.00']);
+    evaluateOffer($c, $bid->fresh());
+    app(Evaluation::class)->finish($c->chair, $c->project->fresh());
+    $pqs = app(PostQualifications::class);
+    $pqs->record($c->member1, $pqs->startNext($c->member1, $c->project->fresh()), true, 'Verified');
+    $resolution = app(BacMeetings::class)->adoptResolution($c->chair, $meeting, 'recommend_award', 'Recommending award to Alpha Trading');
+    app(Recommendation::class)->recommendAward($c->chair, $c->project->fresh(), $resolution);
+    $c->project = $c->project->fresh();
+    $c->bid = $bid->fresh();
+
+    $source = RegulatorySource::factory()->create();
+    foreach ([
+        'PERFORMANCE-SECURITY' => ['min_percent_cash' => '5', 'min_percent_surety_bond' => '30'],
+        'CONTRACT-VARIATION' => ['max_cumulative_percent' => '10'],
+    ] as $code => $conditions) {
+        $rule = RegulatoryRuleVersion::factory()->create([
+            'regulatory_source_id' => $source->id, 'rule_code' => $code, 'version' => 1, 'provision' => $code, 'legal_reference' => 'Test fixture',
+            'approved_interpretation' => 'Test fixture only', 'test_reference' => 'tests/Feature/Contracts', 'effective_from' => '2020-01-01',
+            'effective_to' => null, 'status' => 'draft', 'conditions' => $conditions, 'prepared_by' => $c->officer->id,
+        ]);
+        app(ApproveRuleVersion::class)($c->lawyer, $rule);
+    }
+    $c->contracts = User::factory()->forAgency($c->agency)->create();
+    grant($c->contracts, 'procurement_officer');
+
+    return $c;
+}
+
+/** Award approved, NOA issued and accepted, contract drafted with an accepted cash performance security. */
+function draftedContract(object $c, string $securityAmount = '1200.00'): Contract
+{
+    $awards = app(Awards::class);
+    $award = $awards->prepare($c->officer, $c->project);
+    $awards->approve($c->hope, $award);
+    $awards->issueNotice($c->officer, $award->fresh());
+    $awards->recordAcceptance($c->officer, $award->fresh());
+    $contracts = app(Contracts::class);
+    $contract = $contracts->draft($c->officer, $award->fresh(), 'Supply of bond paper', now()->addMonths(3)->toDateString());
+    $security = $contracts->recordSecurity($c->officer, $contract, 'performance', 'cash', $securityAmount, now()->toDateString(), now()->addMonths(4)->toDateString(), 'Landbank', 'MC-123');
+    $contracts->acceptSecurity($c->contracts, $security);
+
+    return $contract->fresh();
 }

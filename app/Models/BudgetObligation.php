@@ -19,6 +19,7 @@ class BudgetObligation extends Model
         'budget_reservation_id',
         'contract_id',
         'purchase_order_id',
+        'contract_amendment_id',
         'ors_burs_reference',
         'amount',
         'obligated_by',
@@ -63,5 +64,10 @@ class BudgetObligation extends Model
     public function disbursements(): HasMany
     {
         return $this->hasMany(BudgetDisbursement::class, 'budget_obligation_id');
+    }
+
+    public function contractAmendment(): BelongsTo
+    {
+        return $this->belongsTo(ContractAmendment::class, 'contract_amendment_id');
     }
 }

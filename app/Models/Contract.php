@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Audit\Auditable;
+use App\Domain\Shared\FreezesWhenFinal;
 use App\Enums\ContractStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Contract extends Model
 {
-    use Auditable, HasFactory;
+    use Auditable, FreezesWhenFinal, HasFactory;
 
     protected $table = 'contracts';
 
@@ -27,6 +28,8 @@ class Contract extends Model
         'end_on',
         'notice_to_proceed_at',
         'status',
+        'drafted_by',
+        'signed_by',
     ];
 
     protected function casts(): array
@@ -69,5 +72,36 @@ class Contract extends Model
     public function securities(): HasMany
     {
         return $this->hasMany(ContractSecurity::class, 'contract_id');
+    }
+
+    public function draftedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'drafted_by');
+    }
+
+    public function signedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'signed_by');
+    }
+
+    /** Terms are set while drafting; afterwards they change only through approved amendments. */
+    public static function editableStatuses(): array
+    {
+        return [ContractStatus::Draft];
+    }
+
+    protected static function workflowColumns(): array
+    {
+        return ['status', 'signed_on', 'signed_by', 'effective_on', 'notice_to_proceed_at', 'contract_amount', 'end_on', 'updated_at'];
+    }
+
+    public function purchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class, 'contract_id');
+    }
+
+    public function obligations(): HasMany
+    {
+        return $this->hasMany(BudgetObligation::class, 'contract_id');
     }
 }

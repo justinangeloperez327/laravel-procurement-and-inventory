@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Contract;
 use App\Models\ContractSecurity;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<ContractSecurity> */
@@ -24,6 +25,7 @@ class ContractSecurityFactory extends Factory
             'valid_until' => now()->addYear(),
             'status' => 'submitted',
             'document_id' => null,
+            'recorded_by' => User::factory(),
         ];
     }
 }

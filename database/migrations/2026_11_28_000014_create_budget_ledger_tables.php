@@ -35,6 +35,7 @@ return new class extends Migration
             $table->foreignId('budget_reservation_id')->nullable()->constrained('budget_reservations')->restrictOnDelete();
             $table->foreignId('contract_id')->nullable()->constrained('contracts')->restrictOnDelete();
             $table->foreignId('purchase_order_id')->nullable()->constrained('purchase_orders')->restrictOnDelete();
+            $table->foreignId('contract_amendment_id')->nullable()->constrained('contract_amendments')->restrictOnDelete();
             $table->string('ors_burs_reference', 64)->nullable();
             $table->decimal('amount', 18, 2);
             $table->foreignId('obligated_by')->constrained('users')->restrictOnDelete();

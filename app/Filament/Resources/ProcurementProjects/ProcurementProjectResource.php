@@ -6,6 +6,9 @@ use App\Domain\Bidding\Evaluation;
 use App\Domain\Bidding\Offer;
 use App\Domain\Bidding\PostQualifications;
 use App\Domain\Bidding\Recommendation;
+use App\Domain\Compliance\ConflictDeclarations;
+use App\Domain\Contracts\Awards;
+use App\Domain\Contracts\Contracts;
 use App\Domain\Procurement\CreateProcurementProject;
 use App\Domain\Procurement\ModeScreening;
 use App\Domain\Procurement\ModeSelection;
@@ -17,6 +20,7 @@ use App\Enums\ProcurementProjectStatus;
 use App\Enums\PurchaseRequestStatus;
 use App\Filament\Concerns\ReportsDomainViolations;
 use App\Filament\Concerns\ScopedToUserAgency;
+use App\Filament\Resources\Contracts\ContractResource;
 use App\Filament\Resources\ProcurementProjects\Pages\EditProcurementProject;
 use App\Filament\Resources\ProcurementProjects\Pages\ListProcurementProjects;
 use App\Filament\Resources\ProcurementProjects\Pages\ViewProcurementProject;
@@ -34,6 +38,7 @@ use App\Filament\Resources\ProcurementProjects\RelationManagers\QuotationsRelati
 use App\Filament\Resources\ProcurementProjects\RelationManagers\RfqsRelationManager;
 use App\Models\BacResolution;
 use App\Models\Bid;
+use App\Models\ContractAward;
 use App\Models\EvaluationCriterion;
 use App\Models\FiscalYear;
 use App\Models\ProcurementProject;
@@ -44,6 +49,8 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -111,6 +118,14 @@ class ProcurementProjectResource extends Resource
                             '%d. %s — %s — %s', $i + 1, $o->supplier()->name, Money::format($o->amount()),
                             ! $o->complete ? 'evaluation in progress' : ($o->passed ? 'passed' : 'failed'),
                         ))->all() ?: ['No offers.']),
+                ]),
+            Section::make('Award')->columns(4)->columnSpanFull()
+                ->visible(fn (ProcurementProject $record) => static::currentAward($record) !== null)
+                ->schema([
+                    TextEntry::make('award_supplier')->label('Supplier')->state(fn (ProcurementProject $record) => static::currentAward($record)?->supplier->name),
+                    TextEntry::make('award_amount')->label('Amount')->state(fn (ProcurementProject $record) => Money::format((string) static::currentAward($record)?->awarded_amount)),
+                    TextEntry::make('award_status')->label('Status')->badge()->state(fn (ProcurementProject $record) => static::currentAward($record)?->status),
+                    TextEntry::make('award_noa')->label('Notice of award')->state(fn (ProcurementProject $record) => static::currentAward($record)?->noa_reference)->placeholder('—'),
                 ]),
         ]);
     }
@@ -286,6 +301,64 @@ class ProcurementProjectResource extends Resource
                     static::guarded($action, fn () => app(Recommendation::class)->declareFailure($user(), $record, BacResolution::findOrFail($data['resolution_id'])), 'Failure declared');
                     $record->refresh();
                 }),
+            Action::make('prepareAward')
+                ->label('Prepare award')
+                ->icon('heroicon-o-document-plus')
+                ->visible(fn (ProcurementProject $record) => $record->status === ProcurementProjectStatus::Recommended && static::currentAward($record) === null
+                    && ($user()?->hasPermission('contract.manage') ?? false))
+                ->requiresConfirmation()
+                ->action(fn (ProcurementProject $record, Action $action) => static::guarded($action, fn () => app(Awards::class)->prepare($user(), $record), 'Award prepared for HoPE approval')),
+            Action::make('approveAward')
+                ->label('Approve award')
+                ->icon('heroicon-o-check-badge')->color('success')
+                ->visible(fn (ProcurementProject $record) => static::currentAward($record)?->status === 'pending_approval' && ($user()?->hasPermission('award.approve') ?? false)
+                    && ConflictDeclarations::hasDeclared($user(), $record))
+                ->requiresConfirmation()
+                ->schema([Textarea::make('remarks')->maxLength(2000)])
+                ->action(function (ProcurementProject $record, array $data, Action $action) use ($user) {
+                    static::guarded($action, fn () => app(Awards::class)->approve($user(), static::currentAward($record), $data['remarks'] ?? null), 'Award approved');
+                    $record->refresh();
+                }),
+            Action::make('disapproveAward')
+                ->label('Disapprove')
+                ->color('danger')
+                ->visible(fn (ProcurementProject $record) => static::currentAward($record)?->status === 'pending_approval' && ($user()?->hasPermission('award.approve') ?? false)
+                    && ConflictDeclarations::hasDeclared($user(), $record))
+                ->requiresConfirmation()
+                ->schema([Textarea::make('reason')->label('Grounds')->required()->maxLength(2000)])
+                ->action(function (ProcurementProject $record, array $data, Action $action) use ($user) {
+                    static::guarded($action, fn () => app(Awards::class)->disapprove($user(), static::currentAward($record), $data['reason']), 'Award disapproved');
+                    $record->refresh();
+                }),
+            Action::make('issueNoa')
+                ->label('Issue notice of award')
+                ->icon('heroicon-o-envelope')
+                ->visible(fn (ProcurementProject $record) => ($a = static::currentAward($record)) && $a->status === 'approved' && $a->notice_of_award_at === null
+                    && ($user()?->hasPermission('contract.manage') ?? false))
+                ->requiresConfirmation()
+                ->action(fn (ProcurementProject $record, Action $action) => static::guarded($action, fn () => app(Awards::class)->issueNotice($user(), static::currentAward($record)), 'Notice of award issued')),
+            Action::make('recordAcceptance')
+                ->label('Record NOA acceptance')
+                ->visible(fn (ProcurementProject $record) => ($a = static::currentAward($record)) && $a->status === 'approved' && $a->notice_of_award_at !== null
+                    && ($user()?->hasPermission('contract.manage') ?? false))
+                ->schema([DateTimePicker::make('accepted_at')->required()->default(now())])
+                ->action(fn (ProcurementProject $record, array $data, Action $action) => static::guarded($action, fn () => app(Awards::class)->recordAcceptance($user(), static::currentAward($record), $data['accepted_at']), 'Acceptance recorded')),
+            Action::make('draftContract')
+                ->label('Draft contract')
+                ->icon('heroicon-o-document-text')->color('success')
+                ->visible(fn (ProcurementProject $record) => static::currentAward($record)?->status === 'accepted' && ! static::currentAward($record)->contracts()->exists()
+                    && ($user()?->hasPermission('contract.manage') ?? false))
+                ->schema(fn (ProcurementProject $record) => [
+                    TextInput::make('title')->required()->default($record->title)->maxLength(255),
+                    DatePicker::make('end_on')->label('Contract end date')->required(),
+                ])
+                ->action(function (ProcurementProject $record, array $data, Action $action, $livewire) use ($user) {
+                    $contract = null;
+                    static::guarded($action, function () use ($record, $data, $user, &$contract) {
+                        $contract = app(Contracts::class)->draft($user(), static::currentAward($record), $data['title'], $data['end_on']);
+                    }, 'Contract drafted');
+                    $livewire->redirect(ContractResource::getUrl('view', ['record' => $contract]));
+                }),
             Action::make('cancelProject')
                 ->label('Cancel project')
                 ->icon('heroicon-o-x-circle')->color('danger')
@@ -299,6 +372,11 @@ class ProcurementProjectResource extends Resource
                     $record->refresh();
                 }),
         ];
+    }
+
+    public static function currentAward(ProcurementProject $project): ?ContractAward
+    {
+        return ContractAward::where('procurement_project_id', $project->id)->where('status', '!=', 'cancelled')->latest('id')->first();
     }
 
     public static function getRelations(): array

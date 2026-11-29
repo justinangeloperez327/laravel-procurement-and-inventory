@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Contract;
 use App\Models\ContractAmendment;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<ContractAmendment> */
@@ -23,6 +24,7 @@ class ContractAmendmentFactory extends Factory
             'approved_by' => null,
             'approved_at' => null,
             'legal_basis' => null,
+            'proposed_by' => User::factory(),
         ];
     }
 }

@@ -21,7 +21,6 @@ class PurchaseOrderItem extends Model
         'unit_of_measure_id',
         'quantity',
         'unit_price',
-        'total',
     ];
 
     protected function casts(): array
