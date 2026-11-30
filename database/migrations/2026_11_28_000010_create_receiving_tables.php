@@ -72,6 +72,8 @@ return new class extends Migration
             $table->string('status', 16)->default('open');
             $table->text('resolution')->nullable();
             $table->timestampTz('resolved_at')->nullable();
+            $table->foreignId('raised_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignId('resolved_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamps();
         });
 

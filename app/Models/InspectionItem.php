@@ -6,10 +6,17 @@ use App\Domain\Audit\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class InspectionItem extends Model
 {
     use Auditable, HasFactory;
+
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('Inspection results cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('Inspection results cannot be changed.'));
+    }
 
     protected $table = 'inspection_items';
 

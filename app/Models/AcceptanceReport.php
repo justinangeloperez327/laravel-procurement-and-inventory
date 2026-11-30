@@ -6,11 +6,18 @@ use App\Domain\Audit\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 /** Inspection and Acceptance Report (IAR). */
 class AcceptanceReport extends Model
 {
     use Auditable, HasFactory;
+
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('Inspection and acceptance reports cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('Inspection and acceptance reports cannot be changed.'));
+    }
 
     protected $table = 'acceptance_reports';
 

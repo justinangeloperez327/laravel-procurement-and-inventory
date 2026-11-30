@@ -6,10 +6,18 @@ use App\Domain\Audit\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class DeliveryItem extends Model
 {
     use Auditable, HasFactory;
+
+    /** What was delivered is a receipt record; corrections are discrepancies, not edits. */
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('Delivered quantities cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('Delivery lines cannot be deleted.'));
+    }
 
     protected $table = 'delivery_items';
 

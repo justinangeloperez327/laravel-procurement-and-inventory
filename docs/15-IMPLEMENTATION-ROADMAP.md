@@ -15,8 +15,8 @@ Revised after phases 0–1 and the schema build. The tables, models and factorie
 | 6 | Procurement projects and mode screening | Done — see [26-PHASE-6-STATUS.md](26-PHASE-6-STATUS.md) | 4, 5 | L |
 | 7 | Solicitation, bidding and evaluation | Done — see [27-PHASE-7-STATUS.md](27-PHASE-7-STATUS.md) | 6 | L |
 | 8 | Award, contracts and purchase orders | Done — see [28-PHASE-8-STATUS.md](28-PHASE-8-STATUS.md) | 7 | L |
-| 9 | Delivery, receiving and inspection | Next | 8 | M |
-| 10 | Inventory | Schema ready | 9 | L |
+| 9 | Delivery, receiving and inspection | Done — see [29-PHASE-9-STATUS.md](29-PHASE-9-STATUS.md) | 8 | M |
+| 10 | Inventory | Next | 9 | L |
 | 11 | Property | Schema ready | 9, 10 | M |
 | 12 | Finance | Schema ready | 8, 9 | M |
 | 13 | Reports and integrations | Schema ready | 3–12 | L |
@@ -106,7 +106,7 @@ Builds the services every later phase uses.
 
 **Tests:** pending protest stops award; a missing security blocks the contract transition; an unauthorized amendment is denied.
 
-### 9 — Delivery, receiving and inspection (L-16)
+### 9 — Delivery, receiving and inspection (L-16) ✅
 - Delivery against the purchase order, then receipt.
 - Independent inspection: the inspector must differ from the receiver.
 - Line-level partial acceptance or rejection, discrepancy follow-up, and the IAR.

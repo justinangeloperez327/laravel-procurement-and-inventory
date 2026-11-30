@@ -30,3 +30,4 @@ This documentation describes the planned Laravel procurement and inventory manag
 26. [Phase 6 Status — Procurement Projects and Mode Screening](26-PHASE-6-STATUS.md)
 27. [Phase 7 Status — Solicitation, Bidding and Evaluation](27-PHASE-7-STATUS.md)
 28. [Phase 8 Status — Award, Contracts and Purchase Orders](28-PHASE-8-STATUS.md)
+29. [Phase 9 Status — Delivery, Receiving and Inspection](29-PHASE-9-STATUS.md)

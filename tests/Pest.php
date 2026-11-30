@@ -12,7 +12,9 @@ use App\Domain\Budget\ApproveBudgetAllocation;
 use App\Domain\Budget\CreateBudgetAllocation;
 use App\Domain\Compliance\ConflictDeclarations;
 use App\Domain\Contracts\Awards;
+use App\Domain\Contracts\ContractObligations;
 use App\Domain\Contracts\Contracts;
+use App\Domain\Contracts\PurchaseOrders;
 use App\Domain\Identity\GrantRole;
 use App\Domain\Identity\SyncRoleCatalog;
 use App\Domain\Planning\ConsolidatePpmps;
@@ -21,6 +23,7 @@ use App\Domain\Planning\CreatePpmp;
 use App\Domain\Planning\PlanApproval;
 use App\Domain\Procurement\CreateProcurementProject;
 use App\Domain\Procurement\ModeSelection;
+use App\Domain\Receiving\Deliveries;
 use App\Domain\Regulatory\ApproveRuleVersion;
 use App\Domain\Requests\CreatePurchaseRequest;
 use App\Domain\Requests\PurchaseRequestWorkflow;
@@ -36,6 +39,7 @@ use App\Models\AccountCode;
 use App\Models\Agency;
 use App\Models\Bid;
 use App\Models\Contract;
+use App\Models\Delivery;
 use App\Models\Department;
 use App\Models\FiscalYear;
 use App\Models\FundSource;
@@ -54,6 +58,7 @@ use App\Models\RoleAssignment;
 use App\Models\Supplier;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
+use App\Models\Warehouse;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -427,4 +432,36 @@ function draftedContract(object $c, string $securityAmount = '1200.00'): Contrac
     $contracts->acceptSecurity($c->contracts, $security);
 
     return $contract->fresh();
+}
+
+/**
+ * contractContext() with the contract signed, obligated and under way, an acknowledged purchase order
+ * for all 100 reams (due in two weeks), a warehouse, and receiving, inspection and supply officers.
+ */
+function receivingContext(): object
+{
+    $c = contractContext();
+    $contract = draftedContract($c);
+    $contracts = app(Contracts::class);
+    $contracts->sign($c->hope, $contract, now()->toDateString());
+    app(ContractObligations::class)->obligate($c->budget, $contract->fresh(), 'ORS-1', 'obl-1');
+    $contracts->issueNoticeToProceed($c->hope, $contract->fresh(), now()->toDateString());
+    $pos = app(PurchaseOrders::class);
+    $c->po = $pos->issue($c->officer, $contract->fresh(), now()->addWeeks(2)->toDateString(), 'Supply office');
+    $pos->acknowledge($c->officer, $c->po);
+    $c->po = $c->po->fresh();
+    $c->poLine = $c->po->items()->sole();
+    $c->warehouse = Warehouse::factory()->create(['agency_id' => $c->agency->id]);
+    $user = fn (string $role) => tap(User::factory()->forAgency($c->agency)->create(), fn (User $u) => grant($u, $role));
+    $c->receiver = $user('receiving_officer');
+    $c->inspector = $user('inspection_officer');
+    $c->supply = $user('supply_officer');
+
+    return $c;
+}
+
+function deliver(object $c, string $qty, string $dr = 'DR-001', array $extra = [], ?string $at = null): Delivery
+{
+    return app(Deliveries::class)->record($c->receiver, $c->po->fresh(), $c->warehouse, $dr,
+        [$c->poLine->id => array_merge(['quantity' => $qty], $extra)], $at);
 }

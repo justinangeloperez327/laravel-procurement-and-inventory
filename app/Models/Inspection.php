@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use LogicException;
 
 /** Independent inspection; the inspector must differ from the receiving officer (enforced by domain actions). */
 class Inspection extends Model
@@ -15,6 +17,13 @@ class Inspection extends Model
     use Auditable, HasFactory;
 
     protected $table = 'inspections';
+
+    /** A completed inspection is a signed record and cannot change. */
+    protected static function booted(): void
+    {
+        static::updating(fn (self $i) => $i->getOriginal('status') !== 'completed' ?: throw new LogicException('Completed inspections cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('Inspections cannot be deleted.'));
+    }
 
     protected $fillable = [
         'delivery_id',
@@ -46,5 +55,10 @@ class Inspection extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InspectionItem::class, 'inspection_id');
+    }
+
+    public function acceptanceReport(): HasOne
+    {
+        return $this->hasOne(AcceptanceReport::class, 'inspection_id');
     }
 }

@@ -22,6 +22,8 @@ class DeliveryDiscrepancy extends Model
         'status',
         'resolution',
         'resolved_at',
+        'raised_by',
+        'resolved_by',
     ];
 
     protected function casts(): array
@@ -40,5 +42,15 @@ class DeliveryDiscrepancy extends Model
     public function deliveryItem(): BelongsTo
     {
         return $this->belongsTo(DeliveryItem::class, 'delivery_item_id');
+    }
+
+    public function raisedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'raised_by');
+    }
+
+    public function resolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
     }
 }
